@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Miss Guided</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.3.2/pixi.min.js"></script>
+  <style>
+    :root {
+      --bg:      #04040d;
+      --surface: rgba(6, 6, 20, 0.88);
+      --border:  rgba(55, 75, 200, 0.18);
+      --accent:  #4d7fff;
+      --success: #00dfa2;
+      --danger:  #ff4560;
+      --gold:    #ffc947;
+      --text:    #dde4ff;
+      --muted:   #2c2f50;
+      --fine:    #ff9f45;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Space Grotesk', 'Courier New', monospace;
+      position: relative;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ── HUD ── */
+    #hud {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      display: flex;
+      align-items: center;
+      padding: 0 18px;
+      height: 42px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      gap: 12px;
+      z-index: 10;
+    }
+
+    .title {
+      flex: 1;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #4d7fff, #00dfa2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .pill {
+      font-size: 12px;
+      font-weight: 500;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+    }
+    #lvl-lbl { background: rgba(255,201,71,0.1); color: var(--gold); border: 1px solid rgba(255,201,71,0.2); }
+    #att-lbl { background: rgba(0,223,162,0.08); color: var(--success); border: 1px solid rgba(0,223,162,0.18); }
+
+    /* ── DEV DROPDOWN ── */
+    #dev-wrap { position: relative; margin-left: 6px; }
+
+    #dev-btn {
+      padding: 4px 10px;
+      background: none;
+      border: 1px solid var(--muted);
+      color: #444468;
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    #dev-btn:hover, #dev-btn.on { border-color: var(--fine); color: var(--fine); }
+    
+    #fs-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      background: none;
+      border: 1px solid var(--muted);
+      color: #667;
+      font-family: inherit;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+      margin-left: 12px;
+    }
+    #fs-btn:hover { border-color: var(--accent); color: var(--accent); }
+    #fs-btn svg { width: 14px; height: 14px; }
+
+    #dev-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 10px);
+      right: 0;
+      background: rgba(6, 6, 22, 0.97);
+      border: 1px solid rgba(77, 127, 255, 0.2);
+      border-radius: 10px;
+      padding: 16px;
+      min-width: 250px;
+      z-index: 300;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.03) inset;
+    }
+    #dev-panel.show { display: block; }
+
+    .dev-section-title {
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: #333358;
+      text-transform: uppercase;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .dev-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      font-size: 12px;
+      color: #667;
+    }
+    .dev-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .dev-row .dl { color: #8899cc; min-width: 78px; font-weight: 500; }
+    .dev-row input[type=range]  { flex: 1; accent-color: var(--fine); }
+    .dev-row input[type=number] { width: 64px; }
+    .dev-row span               { min-width: 28px; text-align: right; color: var(--fine); font-family: 'Space Mono', monospace; font-size: 11px; }
+
+    #autosolve-btn { padding: 4px 10px; background: rgba(255,159,69,0.1); border: 1px solid rgba(255,159,69,0.3); color: var(--fine); border-radius: 4px; cursor: pointer; font-size: 11px; font-family: inherit; font-weight: 600; }
+    #reveal-btn, #lvl-go-btn { padding: 4px 10px; background: rgba(77,127,255,0.08); border: 1px solid rgba(77,127,255,0.2); color: var(--accent); border-radius: 4px; cursor: pointer; font-size: 11px; font-family: inherit; }
+
+    /* ── CANVAS ── */
+    #canvas-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+    #canvas-wrap.dragging  { cursor: grabbing; }
+    #canvas-wrap.fine-drag { cursor: move; }
+    #canvas-wrap canvas { position: absolute; top: 0; left: 0; }
+
+    /* ── FINE BADGE ── */
+    #fine-badge {
+      position: absolute;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,159,69,0.1);
+      color: var(--fine);
+      border: 1px solid rgba(255,159,69,0.25);
+      padding: 4px 16px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.1s;
+    }
+    #fine-badge.show { opacity: 1; }
+
+    /* ── CENTER MODAL OVERLAY ── */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 4, 13, 0.65);
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s;
+      z-index: 100;
+    }
+    #overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    @keyframes modalIn {
+      from { transform: scale(0.88) translateY(16px); opacity: 0; }
+      to   { transform: scale(1)    translateY(0);    opacity: 1; }
+    }
+    @keyframes iconPulse {
+      0%, 100% { transform: scale(1); }
+      50%       { transform: scale(1.12); }
+    }
+
+    #modal {
+      background: rgba(7, 7, 24, 0.95);
+      border: 1px solid rgba(77, 127, 255, 0.25);
+      border-radius: 20px;
+      padding: 44px 60px;
+      text-align: center;
+      box-shadow: 0 0 80px rgba(77,127,255,0.08), 0 24px 64px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.04);
+      min-width: 340px;
+      animation: modalIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+
+    #modal-icon {
+      font-size: 40px;
+      margin-bottom: 16px;
+      display: block;
+      animation: iconPulse 2s ease-in-out infinite;
+    }
+
+    #modal-title {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    #modal-title.win  { background: linear-gradient(90deg, #ffc947, #ff9f45); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    #modal-title.fail { background: linear-gradient(90deg, #ff4560, #cc3060); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+    #modal-sub {
+      font-size: 13px;
+      color: #445;
+      margin-bottom: 32px;
+      letter-spacing: 1px;
+    }
+
+    .modal-btn {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .modal-btn:hover { transform: translateY(-1px); }
+    .modal-btn:active { transform: translateY(0); }
+    .modal-btn:last-child { margin-bottom: 0; }
+
+    #modal-next  { background: linear-gradient(135deg, #4d7fff, #00dfa2); color: #000; }
+    #modal-retry { background: rgba(255,69,96,0.12); border: 1px solid rgba(255,69,96,0.3); color: var(--danger); }
+    #modal-skip  { background: transparent; color: #334; font-size: 11px; letter-spacing: 1px; }
+
+    /* ── CONTROLS ── */
+    #controls {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding: 7px 18px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .readout { display: flex; align-items: center; gap: 7px; }
+    .rlabel  { font-size: 9px; color: #282840; text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; white-space: nowrap; }
+    .runit   { font-size: 11px; color: #1e1e38; }
+
+    input[type=number] {
+      width: 66px;
+      background: rgba(8, 8, 28, 0.9);
+      border: 1px solid #181830;
+      color: #6677aa;
+      padding: 5px 8px;
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      border-radius: 6px;
+      text-align: center;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    input[type=number]:focus { outline: none; border-color: var(--accent); color: var(--text); }
+
+    .sep { width: 1px; height: 20px; background: #0e0e1e; }
+
+    #delta { font-size: 11px; color: #222240; min-width: 175px; font-family: 'Space Mono', monospace; }
+
+    #launch-btn {
+      padding: 8px 24px;
+      background: linear-gradient(135deg, rgba(0,150,80,0.25), rgba(0,100,60,0.15));
+      border: 1px solid rgba(0,220,140,0.25);
+      color: var(--success);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    #launch-btn:hover:not(:disabled) { background: linear-gradient(135deg, rgba(0,180,100,0.3), rgba(0,130,70,0.2)); }
+    #launch-btn:disabled { background: rgba(8,8,20,0.5); border-color: #111122; color: #1a1a2a; cursor: default; }
+
+    .spacer { flex: 1; }
+    #hint { font-size: 10px; color: #14142a; letter-spacing: 0.3px; white-space: nowrap; }
+
+    /* ── STATUS TOAST ── */
+    #status {
+      position: absolute;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(4, 4, 16, 0.92);
+      color: #aab;
+      padding: 8px 24px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      border: 1px solid #181830;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s;
+      white-space: nowrap;
+      letter-spacing: 0.3px;
+    }
+    #status.show { opacity: 1; }
+  </style>
+</head>
+<body>
+
+<div id="hud">
+  <span class="title">Miss Guided</span>
+  <span class="pill" id="lvl-lbl">Level 1</span>
+  <span class="pill" id="att-lbl">8 / 8 attempts</span>
+  <div id="dev-wrap">
+    <button id="dev-btn">DEV</button>
+    <div id="dev-panel">
+      <div class="dev-section-title">Developer Tools</div>
+      <div class="dev-row">
+        <span class="dl">Sim speed</span>
+        <input type="range" id="spd-slider" min="1" max="20" value="2">
+        <span id="spd-val">2×</span>
+      </div>
+      <div class="dev-row">
+        <span class="dl">Seed</span>
+        <input type="number" id="seed-in" placeholder="auto">
+      </div>
+      <div class="dev-row">
+        <span class="dl">Jump to</span>
+        <input type="number" id="lvl-in" min="1" max="99" placeholder="level" style="width:60px">
+        <button id="lvl-go-btn">Go</button>
+      </div>
+      <div class="dev-row">
+        <span class="dl">Planets</span>
+        <button id="reveal-btn">Reveal all</button>
+      </div>
+      <div class="dev-row">
+        <span class="dl">Solver</span>
+        <button id="autosolve-btn">Auto-solve</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="canvas-wrap">
+  <div id="fine-badge">FINE CTRL</div>
+
+  <!-- Bottom status toast -->
+  <div id="status"></div>
+
+  <!-- Center modal -->
+  <div id="overlay">
+    <div id="modal">
+      <span id="modal-icon">◎</span>
+      <div id="modal-title" class="win">TARGET REACHED</div>
+      <div id="modal-sub">Level 1 complete</div>
+      <button class="modal-btn" id="modal-next">Next Level →</button>
+      <button class="modal-btn" id="modal-retry">Try Again</button>
+      <button class="modal-btn" id="modal-skip">skip level</button>
+    </div>
+  </div>
+</div>
+
+<div id="controls">
+  <div class="readout">
+    <span class="rlabel">Angle</span>
+    <input type="number" id="a-input" min="-180" max="180" value="0" step="0.5">
+    <span class="runit">°</span>
+  </div>
+  <div class="sep"></div>
+  <div class="readout">
+    <span class="rlabel">Force</span>
+    <input type="number" id="f-input" min="1" max="20" value="8" step="0.1">
+  </div>
+  <div class="sep"></div>
+  <div id="delta">—</div>
+  <button id="launch-btn">LAUNCH</button>
+  <div class="spacer"></div>
+  <span id="hint">drag to aim · shift = fine · space to launch</span>
+  <button id="fs-btn" title="Toggle Fullscreen (F)">
+    <svg id="fs-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+    </svg>
+  </button>
+</div>
+
+<script>
+'use strict';
+
+// ── CONSTANTS ────────────────────────────────────────────────────────────────
+
+const G         = 30;
+const MAX_STEPS = 6000;
+const ORBIT_WIN = 80;
+const ORBIT_THR = 0.05;
+const PROBE_R   = 8;
+const GOAL_R    = 80;
+const MAX_ATT   = 8;
+const DEF_SPEED = 2;
+
+const ANGLE_SENS = 0.38;
+const FORCE_SENS = 0.055;
+const FINE_DIV   = 10;
+
+// ── PRNG ─────────────────────────────────────────────────────────────────────
+
+function mkRng(seed) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6D2B79F5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ── PIXI SETUP ───────────────────────────────────────────────────────────────
+
+const wrap = document.getElementById('canvas-wrap');
+const app  = new PIXI.Application({
+  width: wrap.clientWidth, height: wrap.clientHeight,
+  backgroundColor: 0x04040d, antialias: true,
+  resolution: window.devicePixelRatio || 1, autoDensity: true,
+});
+wrap.appendChild(app.view);
+
+let CW = app.screen.width;
+let CH = app.screen.height;
+
+function handleResize() {
+  const oldCW = CW;
+  const oldCH = CH;
+  CW = wrap.clientWidth;
+  CH = wrap.clientHeight;
+  if (!CW || !CH || !oldCW || !oldCH) return;
+  
+  app.renderer.resize(CW, CH);
+  
+  if (cfg) {
+    const scX = CW / oldCW;
+    const scY = CH / oldCH;
+    // Scale level positions
+    cfg.ox *= scX; cfg.oy *= scY;
+    cfg.tx *= scX; cfg.ty *= scY;
+    cfg.planets.forEach(p => { p.x *= scX; p.y *= scY; });
+    // Scale trails
+    history.forEach(h => {
+      h.path.forEach(pt => { pt.x *= scX; pt.y *= scY; });
+    });
+    // Scale active simulation if it exists
+    if (sim) {
+      sim.path.forEach(pt => { pt.x *= scX; pt.y *= scY; });
+    }
+
+    drawStars();
+    drawScene();
+    drawTrails();
+    refreshPreview();
+  }
+}
+window.addEventListener('resize', handleResize);
+
+const L = {
+  bg:     new PIXI.Graphics(),
+  trails: new PIXI.Container(),
+  scene:  new PIXI.Graphics(),
+  probe:  new PIXI.Graphics(),
+  fx:     new PIXI.Container(),   // particle / ring effects
+  ui:     new PIXI.Graphics(),
+};
+Object.values(L).forEach(l => app.stage.addChild(l));
+
+// ── LEVEL GENERATION ─────────────────────────────────────────────────────────
+
+function genLevel(n, customSeed) {
+  const seed     = customSeed != null ? customSeed : (n * 99991 + 1337);
+  const rng      = mkRng(seed);
+  const nPlanets = Math.max(0, n - 1);
+
+  // Bottom-left origin → top-right target, diagonal travel
+  const ox = Math.round(CW * 0.08);
+  const oy = Math.round(CH * 0.88);
+  const tx = Math.round(CW * 0.85 + rng() * CW * 0.07);
+  const ty = Math.round(CH * 0.14 + rng() * CH * 0.12); // Pushed down from HUD
+  const diff = Math.max(0, (n - 2) / 8);
+
+  const planets = [];
+  for (let i = 0; i < nPlanets; i++) {
+    let px, py, tries = 0;
+    do {
+      px = CW * 0.12 + rng() * CW * 0.76;
+      py = CH * 0.14 + rng() * CH * 0.74; // Pushed down from HUD
+      tries++;
+    } while (tries < 35 && (
+      Math.hypot(px - ox, py - oy) < 150 ||
+      Math.hypot(px - tx, py - ty) < 150
+    ));
+    const mass  = 40 + rng() * 90 + diff * 65;
+    const colR  = 13 + rng() * 13;
+    const gravR = 70 + rng() * 110;
+    planets.push({ id: i, x: px, y: py, mass, colR, gravR, revealed: false });
+  }
+  return { n, seed, planets, ox, oy, tx, ty, goalType: n >= 7 ? 'orbit' : 'reach' };
+}
+
+// ── SIMULATION ───────────────────────────────────────────────────────────────
+
+function simulate(angleDeg, force, cfg) {
+  const { planets, ox, oy, tx, ty } = cfg;
+  const rad = angleDeg * Math.PI / 180;
+  const path = [];
+  let px = ox, py = oy;
+  let vx = force * Math.cos(rad);
+  let vy = force * Math.sin(rad);
+  const trapHist = planets.map(() => []);
+
+  for (let step = 0; step < MAX_STEPS; step++) {
+    path.push({ x: px, y: py });
+    if (Math.hypot(px - tx, py - ty) < GOAL_R) return { path, result: 'win' };
+    if (px < -80 || px > CW + 80 || py < -80 || py > CH + 80) return { path, result: 'oob' };
+
+    let ax = 0, ay = 0, crashPlanet = null, trapPlanet = null;
+    for (let i = 0; i < planets.length; i++) {
+      const p  = planets[i];
+      const dx = p.x - px, dy = p.y - py;
+      const d2 = dx * dx + dy * dy;
+      const d  = Math.sqrt(d2);
+      if (d < p.colR + PROBE_R) { crashPlanet = p; break; }
+      const fmag = G * p.mass / d2;
+      ax += fmag * dx / d;
+      ay += fmag * dy / d;
+      const h = trapHist[i];
+      h.push(d);
+      if (h.length > ORBIT_WIN) h.shift();
+      if (h.length === ORBIT_WIN) {
+        const mean = h.reduce((a, b) => a + b, 0) / ORBIT_WIN;
+        if (mean > 0 && h.every(v => Math.abs(v - mean) / mean < ORBIT_THR)) trapPlanet = p;
+      }
+    }
+    if (crashPlanet) return { path, result: 'crash',      planet: crashPlanet };
+    if (trapPlanet)  return { path, result: 'orbit_trap', planet: trapPlanet  };
+    vx += ax; vy += ay; px += vx; py += vy;
+  }
+  return { path, result: 'timeout' };
+}
+
+// ── GAME STATE ───────────────────────────────────────────────────────────────
+
+let lvl        = 1;
+let cfg        = null;
+let attLeft    = MAX_ATT;
+let history    = [];
+let sim        = null;
+let playing    = false;
+let devOn      = false;
+let won        = false;
+let failed     = false;
+let prevAngle  = 0;
+let prevForce  = 8;
+let simSpeed   = DEF_SPEED;
+let ghostDone  = false;
+let customSeed = null;
+
+// ── WIN SPIRAL ───────────────────────────────────────────────────────────────
+
+let winSeq   = null;
+let crashSeq = null;
+
+function startWinSpiral(path) {
+  const { tx, ty } = cfg;
+  const last = path[path.length - 1];
+  const prev = path[Math.max(0, path.length - 5)];
+  const r0   = Math.hypot(last.x - tx, last.y - ty);
+  const ang0 = Math.atan2(last.y - ty, last.x - tx);
+  const vx   = last.x - prev.x, vy = last.y - prev.y;
+  const cross = vx * (ty - last.y) - vy * (tx - last.x);
+  const spd   = Math.hypot(vx, vy);
+  const spin  = (cross >= 0 ? 1 : -1) * Math.max(0.16, Math.min(0.42, spd * 0.038));
+  winSeq = { t: 0, r0: Math.max(r0, 20), ang0, tx, ty, spin };
+}
+
+function startCrashSpiral(path, planet, result) {
+  const last = path[path.length - 1];
+  const prev = path[Math.max(0, path.length - 4)];
+  const r0   = Math.hypot(last.x - planet.x, last.y - planet.y);
+  const ang0 = Math.atan2(last.y - planet.y, last.x - planet.x);
+  const vx   = last.x - prev.x, vy = last.y - prev.y;
+  const cross = vx * (planet.y - last.y) - vy * (planet.x - last.x);
+  const spd   = Math.hypot(vx, vy);
+  const spin  = (cross >= 0 ? 1 : -1) * Math.max(0.18, Math.min(0.40, spd * 0.04));
+  crashSeq = { t: 0, r0: Math.max(r0, 6), ang0, cx: planet.x, cy: planet.y, spin, result, planet };
+}
+
+// ── FX SYSTEM ────────────────────────────────────────────────────────────────
+
+let fxRings     = [];
+let fxParticles = [];
+let fxFlash     = 0;    // extra brightness overlay on target, decays to 0
+
+function triggerImpact(x, y) {
+  // Energy wave rings burst outward from core
+  const ringColors = [0xffffff, 0x00dfa2, 0xffc947, 0x4d7fff, 0xffffff, 0x00dfa2, 0xffc947];
+  for (let i = 0; i < 7; i++) {
+    fxRings.push({
+      x, y, r: 2,
+      speed: 5 + i * 1.8,
+      alpha: 1.0 - i * 0.09,
+      color: ringColors[i],
+      delay: i * 3,
+    });
+  }
+
+  // Dense radial particle burst
+  const count = 44;
+  for (let i = 0; i < count; i++) {
+    const ang    = (Math.PI * 2 * i / count) + (Math.random() - 0.5) * 0.25;
+    const spd    = 2.5 + Math.random() * 8;
+    const colors = [0xffffff, 0xffc947, 0xffdd88, 0x00dfa2, 0x4d7fff, 0xff9f45];
+    fxParticles.push({
+      x, y,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd,
+      r:  1.5 + Math.random() * 3,
+      alpha: 1.0,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    });
+  }
+
+  fxFlash = 4.5;
+}
+
+function tickFX() {
+  // Remove old fx graphics
+  while (L.fx.children.length) L.fx.removeChildAt(0);
+  const g = new PIXI.Graphics();
+  L.fx.addChild(g);
+
+  // Flash overlay on target
+  if (fxFlash > 0 && cfg) {
+    const { tx, ty } = cfg;
+    g.beginFill(0xffffff, Math.min(0.6, fxFlash * 0.22));
+    g.drawCircle(tx, ty, 14 + fxFlash * 18);
+    g.endFill();
+    // Extra outer glow
+    g.beginFill(0xffc947, Math.min(0.35, fxFlash * 0.12));
+    g.drawCircle(tx, ty, 20 + fxFlash * 40);
+    g.endFill();
+    fxFlash = Math.max(0, fxFlash - 0.055);
+  }
+
+  // Ring waves
+  for (let i = fxRings.length - 1; i >= 0; i--) {
+    const rg = fxRings[i];
+    if (rg.delay > 0) { rg.delay--; continue; }
+    rg.r    += rg.speed;
+    rg.alpha = Math.max(0, rg.alpha - 0.016);
+    if (rg.alpha <= 0) { fxRings.splice(i, 1); continue; }
+    g.lineStyle(1.8, rg.color, rg.alpha);
+    g.beginFill(0, 0);
+    g.drawCircle(rg.x, rg.y, rg.r);
+    g.endFill();
+  }
+
+  // Particles
+  for (let i = fxParticles.length - 1; i >= 0; i--) {
+    const p = fxParticles[i];
+    p.x    += p.vx;
+    p.y    += p.vy;
+    p.vx   *= 0.955;
+    p.vy   *= 0.955;
+    p.alpha = Math.max(0, p.alpha - 0.024);
+    if (p.alpha <= 0) { fxParticles.splice(i, 1); continue; }
+    g.beginFill(p.color, p.alpha);
+    g.drawCircle(p.x, p.y, p.r);
+    g.endFill();
+  }
+}
+
+// ── DRAG STATE ───────────────────────────────────────────────────────────────
+
+let dragActive = false;
+let dragLastX  = 0;
+let dragLastY  = 0;
+let dragCurX   = 0;
+let dragCurY   = 0;
+let isFine     = false;
+
+// ── UI REFS ──────────────────────────────────────────────────────────────────
+
+const aInput      = document.getElementById('a-input');
+const fInput      = document.getElementById('f-input');
+const deltaEl     = document.getElementById('delta');
+const launchBtn   = document.getElementById('launch-btn');
+const devBtn      = document.getElementById('dev-btn');
+const devPanel    = document.getElementById('dev-panel');
+const spdSlider   = document.getElementById('spd-slider');
+const spdVal      = document.getElementById('spd-val');
+const seedIn      = document.getElementById('seed-in');
+const lvlIn       = document.getElementById('lvl-in');
+const lvlGoBtn    = document.getElementById('lvl-go-btn');
+const autoBtn     = document.getElementById('autosolve-btn');
+const revealBtn   = document.getElementById('reveal-btn');
+const fsBtn       = document.getElementById('fs-btn');
+const fsIcon      = document.getElementById('fs-icon');
+const fineBadge   = document.getElementById('fine-badge');
+const lvlLbl      = document.getElementById('lvl-lbl');
+const attLbl      = document.getElementById('att-lbl');
+const overlay     = document.getElementById('overlay');
+const modalTitle  = document.getElementById('modal-title');
+const modalSub    = document.getElementById('modal-sub');
+const modalIcon   = document.getElementById('modal-icon');
+const modalNext   = document.getElementById('modal-next');
+const modalRetry  = document.getElementById('modal-retry');
+const modalSkip   = document.getElementById('modal-skip');
+
+// ── VALUE SETTERS ─────────────────────────────────────────────────────────────
+
+function setAngleVal(v) { aInput.value = +(Math.max(-180, Math.min(180, +v || 0))).toFixed(1); }
+function setForceVal(v) { fInput.value = +(Math.max(1, Math.min(20, +v || 8))).toFixed(2); }
+function setAngle(v)    { setAngleVal(v); refreshPreview(); }
+function setForce(v)    { setForceVal(v); refreshPreview(); }
+const getAngle = () => +aInput.value;
+const getForce = () => +fInput.value;
+
+aInput.oninput = () => setAngle(aInput.value);
+fInput.oninput = () => setForce(fInput.value);
+
+// ── DEV PANEL ────────────────────────────────────────────────────────────────
+
+devBtn.onclick = e => {
+  e.stopPropagation();
+  devOn = !devOn;
+  devBtn.classList.toggle('on', devOn);
+  devPanel.classList.toggle('show', devOn);
+};
+document.addEventListener('click', e => {
+  if (devOn && !document.getElementById('dev-wrap').contains(e.target)) {
+    devOn = false;
+    devBtn.classList.remove('on');
+    devPanel.classList.remove('show');
+  }
+});
+spdSlider.oninput = () => { simSpeed = +spdSlider.value; spdVal.textContent = simSpeed + '×'; };
+seedIn.onchange   = () => { customSeed = seedIn.value !== '' ? +seedIn.value : null; };
+lvlGoBtn.onclick  = () => { const n = parseInt(lvlIn.value); if (n >= 1) loadLevel(n); };
+revealBtn.onclick = () => { if (cfg) { cfg.planets.forEach(p => p.revealed = true); drawScene(); } };
+autoBtn.onclick   = () => {
+  if (playing || won) return;
+  const base = Math.atan2(cfg.ty - cfg.oy, cfg.tx - cfg.ox) * 180 / Math.PI;
+  for (let spread = 0; spread <= 180; spread += 2) {
+    for (const sign of [1, -1]) {
+      const a = base + spread * sign;
+      for (let f = 3; f <= 20; f++) {
+        if (simulate(a, f, cfg).result === 'win') {
+          setAngle((((a % 360) + 540) % 360 - 180).toFixed(1));
+          setForce(f.toFixed(1));
+          return;
+        }
+      }
+    }
+  }
+};
+
+// ── FULLSCREEN ───────────────────────────────────────────────────────────────
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(err => {
+      console.error(`Error attempting to enable full-screen mode: ${err.message} (${err.name})`);
+    });
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+fsBtn.onclick = toggleFullscreen;
+
+document.addEventListener('fullscreenchange', () => {
+  if (document.fullscreenElement) {
+    fsIcon.innerHTML = '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"></path>';
+    fsBtn.style.borderColor = 'var(--accent)';
+    fsBtn.style.color = 'var(--accent)';
+  } else {
+    fsIcon.innerHTML = '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>';
+    fsBtn.style.borderColor = 'var(--muted)';
+    fsBtn.style.color = '#667';
+  }
+  // Resize canvas on fs change
+  handleResize();
+});
+
+// ── KEYBOARD ─────────────────────────────────────────────────────────────────
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input')) return;
+  if (e.key === 'd' || e.key === 'D') devBtn.click();
+  if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); launchBtn.click(); }
+  if (e.key === 'Escape') hideModal();
+});
+
+// ── MODAL ────────────────────────────────────────────────────────────────────
+
+function showModal(type) {
+  if (type === 'win') {
+    modalIcon.textContent = '◎';
+    modalTitle.textContent = 'TARGET REACHED';
+    modalTitle.className = 'win';
+    modalSub.textContent = `Level ${lvl} complete`;
+    modalNext.style.display  = 'block';
+    modalRetry.style.display = 'none';
+    modalSkip.style.display  = 'none';
+  } else {
+    modalIcon.textContent = '✕';
+    modalTitle.textContent = 'MISSION FAILED';
+    modalTitle.className = 'fail';
+    modalSub.textContent = 'All attempts exhausted';
+    modalNext.style.display  = 'none';
+    modalRetry.style.display = 'block';
+    modalSkip.style.display  = 'block';
+  }
+  // Force re-animation by cloning the modal
+  const m = document.getElementById('modal');
+  m.style.animation = 'none';
+  requestAnimationFrame(() => { m.style.animation = ''; });
+  overlay.classList.add('show');
+}
+
+function hideModal() {
+  overlay.classList.remove('show');
+}
+
+modalNext.onclick  = () => { hideModal(); loadLevel(lvl + 1); };
+modalRetry.onclick = () => { hideModal(); loadLevel(lvl); };
+modalSkip.onclick  = () => { hideModal(); loadLevel(lvl + 1); };
+
+// ── HUD / DELTA ───────────────────────────────────────────────────────────────
+
+function updateHUD() {
+  lvlLbl.textContent = `Level ${lvl}`;
+  attLbl.textContent = `${attLeft} / ${MAX_ATT} attempts`;
+}
+
+function updateDelta() {
+  if (history.filter(h => h.type === 'player').length === 0) { deltaEl.textContent = '—'; return; }
+  const da = getAngle() - prevAngle;
+  const df = getForce() - prevForce;
+  deltaEl.textContent =
+    `Δ ${da >= 0 ? '+' : ''}${da.toFixed(1)}°  ${df >= 0 ? '+' : ''}${df.toFixed(2)}f`;
+}
+
+// ── DRAWING ───────────────────────────────────────────────────────────────────
+
+function drawStars() {
+  const rng = mkRng(7777);
+  L.bg.clear();
+  L.bg.beginFill(0xffffff, 0.12);
+  for (let i = 0; i < 200; i++) L.bg.drawCircle(rng() * CW, rng() * CH, 0.3 + rng() * 0.5);
+  L.bg.endFill();
+  L.bg.beginFill(0xffffff, 0.45);
+  for (let i = 0; i < 40; i++) L.bg.drawCircle(rng() * CW, rng() * CH, 0.5 + rng() * 0.8);
+  L.bg.endFill();
+  // Faint nebula-like gradient blobs
+  L.bg.beginFill(0x0a0a40, 0.18);
+  L.bg.drawEllipse(CW * 0.3, CH * 0.3, CW * 0.35, CH * 0.25);
+  L.bg.endFill();
+  L.bg.beginFill(0x0a2020, 0.12);
+  L.bg.drawEllipse(CW * 0.7, CH * 0.65, CW * 0.28, CH * 0.22);
+  L.bg.endFill();
+}
+
+function drawScene() {
+  L.scene.clear();
+  if (!cfg) return;
+  const { ox, oy, tx, ty, planets } = cfg;
+
+  // Goal zone — subtle pulse ring drawn once
+  L.scene.lineStyle(1, 0xffc947, 0.18);
+  L.scene.beginFill(0xffc947, 0.03);
+  L.scene.drawCircle(tx, ty, GOAL_R);
+  L.scene.endFill();
+
+  // Target glow halos
+  for (let r = 36; r >= 0; r -= 6) {
+    L.scene.lineStyle(0);
+    L.scene.beginFill(0xff9a22, 0.015 + (36 - r) * 0.006);
+    L.scene.drawCircle(tx, ty, r + 12);
+    L.scene.endFill();
+  }
+  L.scene.beginFill(0xffdd66, 1);
+  L.scene.drawCircle(tx, ty, 12);
+  L.scene.endFill();
+  L.scene.beginFill(0xffffff, 0.75);
+  L.scene.drawCircle(tx, ty, 4.5);
+  L.scene.endFill();
+
+  // Gravity well planets
+  for (const p of planets) {
+    if (!p.revealed && !devOn) continue;
+    const a = devOn && !p.revealed ? 0.2 : 0.85;
+
+    // Gravity field ring
+    L.scene.lineStyle(1, 0xff4560, a * 0.28);
+    L.scene.beginFill(0xff4560, a * 0.03);
+    L.scene.drawCircle(p.x, p.y, p.gravR);
+    L.scene.endFill();
+
+    // Planet glow halo
+    L.scene.lineStyle(0);
+    L.scene.beginFill(0xff3050, a * 0.15);
+    L.scene.drawCircle(p.x, p.y, p.colR + 14);
+    L.scene.endFill();
+
+    // Planet body
+    L.scene.beginFill(0xcc2040, a);
+    L.scene.drawCircle(p.x, p.y, p.colR);
+    L.scene.endFill();
+    L.scene.beginFill(0xff6070, a * 0.5);
+    L.scene.drawCircle(p.x, p.y, p.colR * 0.45);
+    L.scene.endFill();
+  }
+
+  // Origin
+  L.scene.lineStyle(1, 0x2255cc, 0.3);
+  L.scene.beginFill(0, 0);
+  L.scene.drawCircle(ox, oy, 18);
+  L.scene.endFill();
+  L.scene.lineStyle(0);
+  L.scene.beginFill(0x5599ff, 1);
+  L.scene.drawCircle(ox, oy, 5);
+  L.scene.endFill();
+  L.scene.beginFill(0xaaccff, 0.5);
+  L.scene.drawCircle(ox, oy, 2.5);
+  L.scene.endFill();
+}
+
+function refreshPreview() {
+  L.ui.clear();
+  if (!cfg) return;
+
+  // Show preview even while ghost is playing (just not during player sim)
+  if (playing && sim && !sim.isGhost) return;
+
+  const { ox, oy } = cfg;
+  const angle = getAngle() * Math.PI / 180;
+  const force = getForce();
+
+  // ── Drag control guide at cursor ─────────────────────────────────────
+  if (dragActive) {
+    const ax = Math.cos(angle), ay = Math.sin(angle);
+    const px = -Math.sin(angle), py = Math.cos(angle);
+    const GL = 20;
+
+    L.ui.lineStyle(1, isFine ? 0xcc7722 : 0x1a3380, 0.65);
+    L.ui.moveTo(dragCurX - ax * GL, dragCurY - ay * GL);
+    L.ui.lineTo(dragCurX + ax * GL, dragCurY + ay * GL);
+
+    L.ui.lineStyle(1, isFine ? 0xcc7722 : 0x1a5040, 0.65);
+    L.ui.moveTo(dragCurX - px * GL, dragCurY - py * GL);
+    L.ui.lineTo(dragCurX + px * GL, dragCurY + py * GL);
+
+    const col = isFine ? 0xff9f45 : 0x3366cc;
+    L.ui.lineStyle(1, col, 0.75);
+    L.ui.beginFill(col, 0.15);
+    L.ui.drawCircle(dragCurX, dragCurY, isFine ? 9 : 7);
+    L.ui.endFill();
+  }
+
+  // ── Dashed aim arrow ─────────────────────────────────────────────────
+  const aimLen = Math.min(55 + force * 10, 210);
+  const ex = ox + Math.cos(angle) * aimLen;
+  const ey = oy + Math.sin(angle) * aimLen;
+  const col = isFine ? 0xff9f45 : 0x4477ee;
+
+  const SEG = 16;
+  for (let i = 0; i < SEG; i++) {
+    const t0 = i / SEG, t1 = (i + 0.4) / SEG;
+    const x0 = ox + (ex - ox) * t0, y0 = oy + (ey - oy) * t0;
+    const x1 = ox + (ex - ox) * t1, y1 = oy + (ey - oy) * t1;
+    L.ui.lineStyle(isFine ? 1 : 1.5, col, (1 - i / SEG) * 0.9);
+    L.ui.moveTo(x0, y0);
+    L.ui.lineTo(x1, y1);
+  }
+
+  // Arrowhead
+  const hl = 11, hw = 4.5;
+  const bx = ex - Math.cos(angle) * hl;
+  const by = ey - Math.sin(angle) * hl;
+  const nx = -Math.sin(angle), ny = Math.cos(angle);
+  L.ui.lineStyle(isFine ? 1 : 1.5, col, 0.8);
+  L.ui.moveTo(bx + nx * hw, by + ny * hw);
+  L.ui.lineTo(ex, ey);
+  L.ui.lineTo(bx - nx * hw, by - ny * hw);
+
+  updateDelta();
+}
+
+function drawTrails() {
+  L.trails.removeChildren();
+  for (let i = 0; i < history.length; i++) {
+    const { path, type } = history[i];
+    const isLast   = i === history.length - 1;
+    const isSecond = i === history.length - 2;
+    const isGhost  = type === 'ghost';
+    const alpha    = isGhost ? 0.24 : (isLast ? 1.0 : isSecond ? 0.34 : 0.12);
+    const color    = isGhost ? 0x444466 : 0x2255dd;
+    const lw       = (!isGhost && isLast) ? 1.5 : 1;
+
+    const g = new PIXI.Graphics();
+    if (path.length < 2) { L.trails.addChild(g); continue; }
+
+    if (isGhost) {
+      for (let j = 0; j < path.length - 1; j += 7) {
+        const p0 = path[j], p1 = path[Math.min(j + 4, path.length - 1)];
+        g.lineStyle(lw, color, alpha);
+        g.moveTo(p0.x, p0.y); g.lineTo(p1.x, p1.y);
+      }
+    } else {
+      g.lineStyle(lw, color, alpha);
+      g.moveTo(path[0].x, path[0].y);
+      for (let j = 1; j < path.length; j++) g.lineTo(path[j].x, path[j].y);
+    }
+    L.trails.addChild(g);
+  }
+}
+
+// ── CANVAS DRAG ───────────────────────────────────────────────────────────────
+
+function canvasPos(e) {
+  const rect = app.view.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (CW / rect.width),
+    y: (e.clientY - rect.top)  * (CH / rect.height),
+  };
+}
+
+wrap.addEventListener('mousedown', e => {
+  if (e.button !== 0 || playing && !sim?.isGhost || won || failed) return;
+  // Block during player sim, allow during ghost sim
+  if (playing && sim && !sim.isGhost) return;
+  e.preventDefault();
+  const { x, y } = canvasPos(e);
+  dragActive = true;
+  dragLastX = x; dragLastY = y;
+  dragCurX  = x; dragCurY  = y;
+  isFine = e.shiftKey;
+  wrap.classList.add('dragging');
+  fineBadge.classList.toggle('show', isFine);
+  wrap.classList.toggle('fine-drag', isFine);
+  refreshPreview();
+});
+
+document.addEventListener('mousemove', e => {
+  if (!dragActive) return;
+  const { x, y } = canvasPos(e);
+  const ddx = x - dragLastX, ddy = y - dragLastY;
+  dragLastX = x; dragLastY = y;
+  dragCurX  = x; dragCurY  = y;
+
+  isFine = e.shiftKey;
+  wrap.classList.toggle('fine-drag', isFine);
+  fineBadge.classList.toggle('show', isFine);
+
+  const rad = getAngle() * Math.PI / 180;
+  const div = isFine ? FINE_DIV : 1;
+  const dAlong = ddx * Math.cos(rad) + ddy * Math.sin(rad);
+  const dPerp  = ddx * (-Math.sin(rad)) + ddy * Math.cos(rad);
+
+  setForceVal(getForce() + dAlong * FORCE_SENS / div);
+  setAngleVal(getAngle() + dPerp  * ANGLE_SENS / div);
+  refreshPreview();
+});
+
+document.addEventListener('mouseup', () => {
+  if (!dragActive) return;
+  dragActive = false;
+  isFine     = false;
+  wrap.classList.remove('dragging', 'fine-drag');
+  fineBadge.classList.remove('show');
+  refreshPreview();
+});
+
+// ── ANIMATION TICKER ─────────────────────────────────────────────────────────
+
+app.ticker.add(() => {
+  // FX always runs (rings/particles after win)
+  tickFX();
+
+  // Crash spiral — probe disappears silently into hidden gravity well
+  if (crashSeq) {
+    crashSeq.t++;
+    const r   = crashSeq.r0 * Math.exp(-0.06 * crashSeq.t);
+    const ang = crashSeq.ang0 + crashSeq.spin * crashSeq.t;
+    const px  = crashSeq.cx + Math.cos(ang) * r;
+    const py  = crashSeq.cy + Math.sin(ang) * r;
+    const fade = Math.min(1, r / 10);
+    L.probe.clear();
+    if (fade > 0.04) {
+      L.probe.beginFill(0xffffff, 0.07 * fade);
+      L.probe.drawCircle(px, py, PROBE_R * 3.5);
+      L.probe.endFill();
+      L.probe.beginFill(0xddeeff, fade);
+      L.probe.drawCircle(px, py, PROBE_R * 0.48);
+      L.probe.endFill();
+    }
+    if (r < 2) {
+      const { result, planet } = crashSeq;
+      crashSeq = null;
+      L.probe.clear();
+      onSimEnd(result, planet);
+      prevAngle = getAngle();
+      prevForce = getForce();
+      updateDelta();
+    }
+    return;
+  }
+
+  // Win spiral — dynamic spin from approach velocity
+  if (winSeq) {
+    winSeq.t++;
+    const r   = winSeq.r0 * Math.exp(-0.042 * winSeq.t);
+    const ang = winSeq.ang0 + winSeq.spin * winSeq.t;
+    const px  = winSeq.tx + Math.cos(ang) * r;
+    const py  = winSeq.ty + Math.sin(ang) * r;
+
+    L.probe.clear();
+    L.probe.beginFill(0x4488ff, 0.08);
+    L.probe.drawCircle(px, py, PROBE_R * 3.5);
+    L.probe.endFill();
+    L.probe.beginFill(0xddeeff, 1);
+    L.probe.drawCircle(px, py, PROBE_R * 0.5);
+    L.probe.endFill();
+
+    if (r < 3.5) {
+      const { tx, ty } = winSeq;
+      winSeq = null;
+      L.probe.clear();
+      triggerImpact(tx, ty);
+      setTimeout(() => showModal('win'), 750);
+    }
+    return;
+  }
+
+  if (!playing || !sim) return;
+
+  const { path, isGhost } = sim;
+  const prev = sim.idx;
+  sim.idx    = Math.min(sim.idx + simSpeed, path.length - 1);
+  const idx  = sim.idx;
+
+  // Extend live trail
+  if (idx > prev && path.length > 1) {
+    const color = isGhost ? 0x444466 : 0x2255dd;
+    const alpha = isGhost ? 0.24 : 1.0;
+    sim.trail.lineStyle(isGhost ? 1 : 1.5, color, alpha);
+    sim.trail.moveTo(path[prev].x, path[prev].y);
+    for (let j = prev + 1; j <= idx; j++) sim.trail.lineTo(path[j].x, path[j].y);
+  }
+
+  // Probe dot
+  const pt = path[idx];
+  L.probe.clear();
+  L.probe.beginFill(0xffffff, 0.07);
+  L.probe.drawCircle(pt.x, pt.y, PROBE_R * 3.5);
+  L.probe.endFill();
+  L.probe.beginFill(0xddeeff, 1);
+  L.probe.drawCircle(pt.x, pt.y, PROBE_R * 0.48);
+  L.probe.endFill();
+
+  // Simulation done
+  if (sim.idx >= path.length - 1) {
+    playing = false;
+    L.probe.clear();
+    L.trails.removeChild(sim.trail);
+    history.push({ path, type: isGhost ? 'ghost' : 'player', result: sim.result });
+    drawTrails();
+
+    if (isGhost) {
+      ghostDone = true;
+      launchBtn.disabled = false;
+      refreshPreview();
+      showStatus('Preview run — drag to aim · shift+drag fine · space to launch', 0);
+    } else {
+      if (sim.result === 'win') {
+        won = true;
+        launchBtn.disabled = true;
+        startWinSpiral(path);
+      } else if ((sim.result === 'crash' || sim.result === 'orbit_trap') && sim.planet) {
+        startCrashSpiral(path, sim.planet, sim.result);
+      } else {
+        onSimEnd(sim.result, null);
+        prevAngle = getAngle();
+        prevForce = getForce();
+        updateDelta();
+      }
+    }
+  }
+});
+
+// ── SIM END ──────────────────────────────────────────────────────────────────
+
+const statusEl = document.getElementById('status');
+let statusTimer = null;
+function showStatus(msg, ms = 0) {
+  statusEl.textContent = msg;
+  statusEl.classList.add('show');
+  clearTimeout(statusTimer);
+  if (ms > 0) statusTimer = setTimeout(() => statusEl.classList.remove('show'), ms);
+}
+function hideStatus() { clearTimeout(statusTimer); statusEl.classList.remove('show'); }
+
+function onSimEnd(result, planet) {
+  const MSGS = {
+    crash:      'Probe pulled into gravity well',
+    orbit_trap: 'Probe trapped in orbit',
+    oob:        'Probe lost in space',
+    timeout:    'Probe lost — simulation limit reached',
+  };
+  showStatus(MSGS[result] || 'Probe lost', 2600);
+
+  if (attLeft <= 0) {
+    failed = true;
+    cfg.planets.forEach(p => p.revealed = true);
+    drawScene();
+    setTimeout(() => showModal('fail'), 500);
+  } else {
+    setTimeout(() => { if (!won && !failed) { launchBtn.disabled = false; refreshPreview(); } }, 400);
+  }
+}
+
+// ── PLAY SIM ─────────────────────────────────────────────────────────────────
+
+function playSim(simResult, isGhost) {
+  const trail = new PIXI.Graphics();
+  L.trails.addChild(trail);
+  sim     = { ...simResult, idx: 0, isGhost, trail };
+  playing = true;
+  // Only clear UI layer for player sims — keep ghost arrow visible
+  if (!isGhost) L.ui.clear();
+}
+
+// ── LAUNCH ───────────────────────────────────────────────────────────────────
+
+launchBtn.onclick = () => {
+  if (playing || won || failed) return;
+  attLeft--;
+  updateHUD();
+  launchBtn.disabled = true;
+  hideStatus();
+  playSim(simulate(getAngle(), getForce(), cfg), false);
+};
+
+// ── LOAD LEVEL ───────────────────────────────────────────────────────────────
+
+function defaultAngle() {
+  return Math.atan2(cfg.ty - cfg.oy, cfg.tx - cfg.ox) * 180 / Math.PI;
+}
+
+function loadLevel(n) {
+  lvl        = n;
+  cfg        = genLevel(n, customSeed);
+  attLeft    = MAX_ATT;
+  history    = [];
+  sim        = null;
+  playing    = false;
+  won        = false;
+  failed     = false;
+  ghostDone  = false;
+  winSeq     = null;
+  crashSeq   = null;
+  fxRings    = [];
+  fxParticles = [];
+  fxFlash    = 0;
+  dragActive = false;
+  isFine     = false;
+
+  L.trails.removeChildren();
+  L.probe.clear();
+  // Clear fx
+  while (L.fx.children.length) L.fx.removeChildAt(0);
+
+  const da = defaultAngle();
+  setAngleVal(da.toFixed(1));
+  setForceVal(8);
+  prevAngle = +da.toFixed(1);
+  prevForce = 8;
+
+  launchBtn.disabled = true;
+  wrap.classList.remove('dragging', 'fine-drag');
+  fineBadge.classList.remove('show');
+  hideModal();
+  updateHUD();
+  drawScene();
+  refreshPreview(); // show default arrow immediately
+
+  // Ghost preview run — arrow stays visible during this
+  playSim(simulate(da, 8, cfg), true);
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+
+drawStars();
+loadLevel(1);
+</script>
+</body>
+</html>
